@@ -3,7 +3,7 @@
    Os mapeamentos ficam guardados no próprio aparelho (IndexedDB) e o app abre sem internet. */
 "use strict";
 
-const VERSAO_APP = "1.1.0";
+const VERSAO_APP = "1.1.1";
 const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>';
 const SITUACOES = ["Rascunho", "Em análise", "Concluído"];
 const P4 = [["sabe","Quem faz essa etapa sabe que o pedido chegou?"],["prazo","Tem prazo combinado?"],["substituto","Tem alguém que faz quando essa pessoa não está?"],["completo","O pedido chega com tudo de que a pessoa precisa para decidir?"]];
@@ -329,12 +329,17 @@ async function importarCSV(arq){
 
 /* ---------- IA pela OpenRouter (chave do usuário, guardada só no aparelho) ---------- */
 const MODELOS_IA = [
-  ["anthropic/claude-sonnet-5.5","Claude Sonnet 5.5 (padrão: análise e proposta)"],
-  ["anthropic/claude-opus-5.5","Claude Opus 5.5 (mais profundo, custa o dobro)"],
-  ["google/gemini-3.1-pro-preview","Gemini 3.1 Pro (bom com tabelas grandes)"],
-  ["nvidia/nemotron-3-ultra-550b-a55b","Nemotron 3 Ultra (modelo aberto, barato)"],
-  ["deepseek/deepseek-v4-pro","DeepSeek V4 Pro (mais barato)"]
+  ["anthropic/claude-haiku-5.5","Claude Haiku 5.5 (padrão: completo e barato)"],
+  ["anthropic/claude-sonnet-5.5","Claude Sonnet 5.5 (mais detalhado, custa mais)"],
+  ["google/gemini-3.1-pro-preview","Gemini 3.1 Pro (tabelas grandes; escreveu sem acentos no teste)"],
+  ["deepseek/deepseek-v4-pro","DeepSeek V4 Pro (barato, mais lento)"],
+  ["nvidia/nemotron-3-ultra-550b-a55b","Nemotron 3 Ultra (o mais rápido; confira os tempos)"]
 ];
+/* Comparação de 02/12/2026, mesmo pedido (Porto Claro fictícia + CSV de 30 pedidos):
+   Haiku 5.5 completo e certo (US$ 0,006, 57 s); Sonnet 5.5 o mais detalhado, mas passou de 12 mil tokens (US$ 0,13);
+   Gemini 3.1 Pro certo, sem acentos (US$ 0,06); DeepSeek V4 Pro certo e enxuto (US$ 0,013, 136 s);
+   Nemotron 3 Ultra o mais rápido (12 s, US$ 0,01), mas escreveu 1.44 no lugar de 1440 minutos;
+   DeepSeek V4.1 Flash devolveu resposta vazia (fora da lista). */
 const IA_PADRAO = {chave:"", modelo:MODELOS_IA[0][0], amostra:false};
 /* Provedores na OpenRouter: sempre exigir o formato estruturado; no Nemotron, usar quem roda o modelo sem compressão
    (testado em 02/12/2026: o provedor escolhido por padrão cortou a resposta; o CoreWeave entregou completa). */
@@ -347,7 +352,7 @@ Sua tarefa: comparar os dois, apontar divergências e gargalos e propor o "como 
 Regras:
 - Separe fato de suspeita. Fato é o que está nos números do resumo ou no mapa; o resto é hipótese a confirmar com o setor.
 - Não invente números. Use só os do resumo e do mapa. Se faltar dado, diga o que falta.
-- Tempos sempre em minutos.
+- Tempos sempre em minutos inteiros, sem casas decimais e sem separador de milhar (1 dia = 1440, 3 dias = 4320).
 - O gargalo é a etapa com maior espera, não a de maior trabalho.
 - No TO-BE, primeiro tire espera e retrabalho do processo; só depois proponha automação. Automação só onde a tarefa tem dia certo, passos iguais, dados dos mesmos lugares e não pede decisão no meio. Diga sempre onde uma pessoa valida.
 - Escolha entre IA de uso geral, automação sem IA ou manter com a pessoa, com o motivo.
@@ -411,7 +416,7 @@ async function analisarIA(){
   try{
     const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {method:"POST",
       headers:{"Authorization":"Bearer " + cfg.chave, "Content-Type":"application/json", "X-Title":"Mapa de Processo TI na Pratica"},
-      body: JSON.stringify({model:cfg.modelo, max_tokens:12000, usage:{include:true}, provider:provedorIA(cfg.modelo),
+      body: JSON.stringify({model:cfg.modelo, max_tokens:32000, usage:{include:true}, provider:provedorIA(cfg.modelo),
         messages:[{role:"system",content:SISTEMA_IA},{role:"user",content:"Analise o processo abaixo e responda no formato pedido.\n\n" + JSON.stringify(pacoteIA(cfg))}],
         response_format:{type:"json_schema", json_schema:{name:"analise_de_processo", strict:true, schema:ESQUEMA_IA}}})});
     const j = await resp.json().catch(()=>({}));
@@ -430,8 +435,9 @@ async function aplicarTOBE(){
   const d = S.analises && S.analises[0] && S.analises[0].dados; if(!d || !d.etapas_como_deve_ser || !d.etapas_como_deve_ser.length) return;
   if(S.alterado || !S.versao) await salvarVersao(S.versao ? "Revisão" : "Como é hoje (AS-IS)", "Guardada antes de usar a proposta da IA");
   const tempo = m => m >= 1440 && m % 1440 === 0 ? {v:String(m/1440),u:"dias"} : m >= 60 && m % 60 === 0 ? {v:String(m/60),u:"h"} : {v:String(Math.round(m)),u:"min"};
+  const suspeito = d.etapas_como_deve_ser.some(e=>[e.trabalho_min,e.espera_min].some(v=>v && v % 1 !== 0 && v < 10));
   S.etapas = d.etapas_como_deve_ser.map(e=>Object.assign(ROW.etapas(), {nome:e.nome, quem:e.quem, ferramenta:e.ferramenta, trab:tempo(e.trabalho_min||0), espera:tempo(e.espera_min||0), obs:"Proposta da IA: " + e.mudanca}));
-  mudou(); toast("O mapa agora mostra a proposta. Revise e salve como versão 'Como deve ser'."); irPara(2);
+  mudou(); toast(suspeito ? "Proposta aplicada, mas alguns tempos vieram com casas decimais (ex.: 1.44). Confira se não eram 1440 minutos." : "O mapa agora mostra a proposta. Revise e salve como versão 'Como deve ser'."); irPara(2);
 }
 function aplicarExtras(){
   const d = S.analises && S.analises[0] && S.analises[0].dados; if(!d) return;

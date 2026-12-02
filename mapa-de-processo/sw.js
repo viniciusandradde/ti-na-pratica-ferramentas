@@ -1,6 +1,6 @@
 /* Service worker do Mapa de Processo: guarda o app para abrir sem internet.
    Ao mudar qualquer arquivo do app, suba a VERSAO para os aparelhos baixarem a nova. */
-const VERSAO = "mapa-v1.1.0";
+const VERSAO = "mapa-v1.1.1";
 const ARQUIVOS = [
   "./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest",
   "./assets/logo-ti-na-pratica.png",

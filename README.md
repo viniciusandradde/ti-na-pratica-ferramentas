@@ -42,15 +42,18 @@ Ferramentas para usar nas formações TI na Prática. Cada ferramenta é um app 
 ### IA: chave, modelos e dados
 
 - **Chave:** cada pessoa usa a própria chave da OpenRouter, que fica só no aparelho e vai direto para a OpenRouter. O custo aparece depois de cada análise.
-- **Modelo padrão:** Claude Sonnet 5.5. As outras opções são:
-  - Claude Opus 5.5;
-  - Gemini 3.1 Pro;
-  - Nemotron 3 Ultra;
-  - DeepSeek V4 Pro;
-  - qualquer outro modelo da OpenRouter que aceite saída estruturada.
-- **Teste de 02/12/2026 com o Nemotron 3 Ultra,** com dados fictícios da Porto Claro: US$ 0,006 a 0,009 por análise, em cerca de 11 segundos.
-  - O provedor escolhido por padrão cortou a resposta. Por isso o app pede o CoreWeave, com o Fireworks de reserva, e exige o formato estruturado.
-  - A análise acertou os números, mas trocou "superestima" por "subestima" num trecho. Confira sempre.
+- **Modelo padrão:** Claude Haiku 5.5, escolhido pela comparação de 02/12/2026. As outras opções são Claude Sonnet 5.5, Gemini 3.1 Pro, DeepSeek V4 Pro, Nemotron 3 Ultra ou qualquer modelo da OpenRouter que aceite saída estruturada.
+- **Comparação de 02/12/2026:** o mesmo pedido, com o exemplo fictício da Porto Claro e um CSV de 30 pedidos, foi mandado a seis modelos.
+
+| Modelo | Completa | Números certos | Tempo | Custo | Observação |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | sim | sim | 57 s | US$ 0,006 | a mais completa entre as baratas: 5 divergências, 4 gargalos, 7 melhorias e 5 indicadores |
+| Claude Sonnet 5.5 | não (cortou em 12 mil tokens) | sim | 91 s | US$ 0,13 | a mais detalhada; o limite subiu para 32 mil |
+| Gemini 3.1 Pro | sim | sim | 47 s | US$ 0,06 | escreveu sem acentos |
+| DeepSeek V4 Pro | sim | sim | 136 s | US$ 0,013 | enxuta e lenta |
+| Nemotron 3 Ultra | sim | sim no texto | 12 s | US$ 0,01 | escreveu 1.44 no lugar de 1440 minutos no TO-BE; noutro teste, trocou "superestima" por "subestima" |
+| DeepSeek V4.1 Flash | não | não | 42 s | US$ 0,004 | resposta vazia; saiu da lista |
+
 - **Dados enviados:** por padrão vão o mapa, o contexto escrito e o **resumo** calculado dos dados. As linhas do CSV não vão. A amostra de 50 linhas é opcional e sai com CPF, e-mail e telefone mascarados.
 
 ### Uso nas formações
