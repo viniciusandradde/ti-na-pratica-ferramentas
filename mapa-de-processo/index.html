@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mapa de Processo</title>
+<meta name="description" content="Mapeie um processo de ponta a ponta pela Metodologia VSA, com ditado por voz, funcionando sem internet.">
+<meta name="theme-color" content="#121820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <button class="btn ghost voltar" id="bVoltar" type="button" hidden aria-label="Voltar para a lista">←</button>
+    <img class="marca" src="assets/logo-ti-na-pratica.png" alt="TI na Prática" width="84" height="48">
+    <div class="brand">
+      <small id="hSub">Mapa de processo · Metodologia VSA</small>
+      <h1 id="hTitulo">Mapas de processo</h1>
+    </div>
+    <span class="status" id="status" hidden></span>
+    <div class="acts" id="topActs"></div>
+  </div>
+</header>
+
+<div id="app"></div>
+<div id="printArea" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="banner" id="bannerAtualizar" hidden><span>Há uma versão nova do app.</span><button class="btn sm pri" id="bAtualizar" type="button">Atualizar</button></div>
+<input type="file" id="arqImport" accept="application/json,.json" hidden>
+<input type="file" id="arqCsv" accept=".csv,.txt,text/csv,text/plain" hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
