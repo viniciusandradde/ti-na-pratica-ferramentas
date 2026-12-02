@@ -1,10 +1,13 @@
 /* Service worker do Mapa de Processo: guarda o app para abrir sem internet.
    Ao mudar qualquer arquivo do app, suba a VERSAO para os aparelhos baixarem a nova. */
-const VERSAO = "mapa-v1.1.1";
+const VERSAO = "mapa-v1.3.1";
 const ARQUIVOS = [
   "./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest",
   "./assets/logo-ti-na-pratica.png",
-  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png"
+  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png",
+  "./vendor/bpmn-js-18.33.0/bpmn-modeler.production.min.js", "./vendor/bpmn-js-18.33.0/assets/diagram-js.css",
+  "./vendor/bpmn-js-18.33.0/assets/bpmn-js.css", "./vendor/bpmn-js-18.33.0/assets/bpmn-font/css/bpmn.css",
+  "./vendor/bpmn-js-18.33.0/assets/bpmn-font/font/bpmn.woff2?44822120", "./vendor/bpmn-js-18.33.0/assets/bpmn-font/font/bpmn.woff?44822120"
 ];
 
 self.addEventListener("install", (e) => {

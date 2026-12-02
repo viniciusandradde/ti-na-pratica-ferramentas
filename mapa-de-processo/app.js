@@ -3,7 +3,7 @@
    Os mapeamentos ficam guardados no próprio aparelho (IndexedDB) e o app abre sem internet. */
 "use strict";
 
-const VERSAO_APP = "1.1.1";
+const VERSAO_APP = "1.3.1";
 const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>';
 const SITUACOES = ["Rascunho", "Em análise", "Concluído"];
 const P4 = [["sabe","Quem faz essa etapa sabe que o pedido chegou?"],["prazo","Tem prazo combinado?"],["substituto","Tem alguém que faz quando essa pessoa não está?"],["completo","O pedido chega com tudo de que a pessoa precisa para decidir?"]];
@@ -12,7 +12,7 @@ const SINAIS = [["dia","Tem dia e hora certos"],["passos","Os passos são sempre
 /* ---------- Modelo ---------- */
 const ROW = {
   sintomas:()=>({texto:"",marca:"",fonte:""}),
-  etapas:()=>({nome:"",quem:"",ferramenta:"",trab:{v:"",u:"min"},espera:{v:"",u:"dias"},volta:"",obs:""}),
+  etapas:()=>({nome:"",quem:"",ferramenta:"",trab:{v:"",u:"min"},espera:{v:"",u:"dias"},volta:"",obs:"",setor_exec:"",passa_para:"",volta_depois:true}),
   causas:()=>({texto:"",tipo:"",confirmar:""}),
   tarefas:()=>({texto:"",tempo:"",sinais:{dia:false,passos:false,lugares:false,decisao:false},folha:false,decisao:"",valida:""}),
   melhorias:()=>({texto:"",g:"3",u:"3",t:"3"}),
@@ -148,7 +148,7 @@ function F(path,label,o={}){
   const v = get(path) ?? "", id = "f_" + path.replace(/\./g,"_"), comMic = o.type !== "select" && o.mic !== false;
   let c;
   if(o.type === "area") c = `<textarea id="${id}" data-path="${path}" rows="${o.rows||3}" placeholder="${esc(o.ph||"")}">${esc(v)}</textarea>`;
-  else if(o.type === "select") c = `<select id="${id}" data-path="${path}">${o.options.map(op=>`<option value="${esc(op)}"${op===v?" selected":""}>${esc(op||"Escolha…")}</option>`).join("")}</select>`;
+  else if(o.type === "select") c = `<select id="${id}" data-path="${path}">${o.options.map(op=>`<option value="${esc(op)}"${op===v?" selected":""}>${esc((o.rotulos && o.rotulos[op]) || op || "Escolha…")}</option>`).join("")}</select>`;
   else c = `<input id="${id}" type="text" data-path="${path}" value="${esc(v)}" placeholder="${esc(o.ph||"")}" enterkeyhint="next">`;
   const mic = comMic ? `<button type="button" class="mic" data-mic="${path}" aria-label="Ditar: ${esc(label)}" title="Ditar por voz">${MIC}</button>` : "";
   return `<div class="fld ${o.cls||""}"><label class="lab" for="${id}">${esc(label)}${o.hint?`<small>${esc(o.hint)}</small>`:""}</label><div class="ctl${comMic?" has-mic":""}">${c}${mic}</div><div class="partial" data-partial="${path}"></div></div>`;
@@ -190,7 +190,8 @@ const SECS = [
    `<div class="card"><div class="flow-wrap" id="mapaVis"></div><div class="kpis" id="mapaKpi"></div><p class="nota" id="mapaNota"></p></div>
    <div class="stack" style="margin-top:14px">${S.etapas.map((e,i)=>`<div class="row" data-etapa="${i}">${rowHead("etapas",i,e.nome,`<span class="tag" data-gtag="${i}" hidden>Maior espera</span>`,true)}<div class="grid3">${F(`etapas.${i}.nome`,"Etapa",{ph:"Verbo: pedir, conferir…"})}${F(`etapas.${i}.quem`,"Quem faz")}${F(`etapas.${i}.ferramenta`,"Sistema ou ferramenta",{ph:"E-mail, planilha, sistema"})}</div>
      <div class="grid2">${T(`etapas.${i}.trab`,"Tempo de trabalho","Mão na massa, por pedido")}${T(`etapas.${i}.espera`,"Espera até a próxima etapa","Tempo parado, sem ninguém trabalhar")}</div>
-     <div class="grid2">${F(`etapas.${i}.volta`,"Volta ou retrabalho",{ph:"Para qual etapa volta e com que frequência"})}${F(`etapas.${i}.obs`,"Observação")}</div></div>`).join("")}${addBtn("etapas","Etapa")}</div>`},
+     <div class="grid2">${F(`etapas.${i}.volta`,"Volta ou retrabalho",{ph:"Para qual etapa volta e com que frequência"})}${F(`etapas.${i}.obs`,"Observação")}</div>${S.empresa_id ? F(`etapas.${i}.setor_exec`,"Setor que executa",{type:"select",options:[""].concat(SETORES.filter(s=>s.empresa_id===S.empresa_id).map(s=>s.id)),rotulos:Object.fromEntries([["","O setor deste mapeamento"]].concat(SETORES.map(s=>[s.id,s.nome])))}) : ""}${e.passa_para ? `<p class="hint">Depois desta etapa, passa para outro setor (vínculo na aba Fluxograma).</p>` : ""}</div>`).join("")}${addBtn("etapas","Etapa")}</div>`},
+ {grp:"Diagnosticar",nome:"Fluxograma",sigla:"F",feito:m=>!!m.fluxo_xml,r:()=>telaFluxo()},
  {grp:"Diagnosticar",nome:"Dados do sistema",sigla:"S",feito:m=>!!m.fonte_id,r:()=>telaDados()},
  {grp:"Diagnosticar",nome:"Onde trava",feito:m=>P4.some(([k])=>m.perguntas[k].r),r:()=>{const c = calc(); const g = c.g>=0 ? S.etapas[c.g] : null;
    return head("Diagnosticar · 4","Onde o processo trava","A etapa que atrasa todas as outras é a de maior espera, não a de maior trabalho. Faça as quatro perguntas para ela.")+
@@ -214,7 +215,7 @@ const SECS = [
  {grp:"Fechar",nome:"Pendências e próximos passos",feito:m=>!!m.pendencias.proximos.trim(),r:()=>head("Fechar · 11","Pendências e próximos passos","O que ainda precisa ser confirmado antes de mexer, e os próximos passos, um por linha.")+
    `<div class="card">${F("pendencias.perguntas","Perguntas e evidências pendentes",{type:"area",rows:4,hint:"Uma por linha"})}${F("pendencias.proximos","Próximos passos",{type:"area",rows:4,hint:"Um por linha"})}</div>`},
  {grp:"Fechar",nome:"Versões",sigla:"V",feito:m=>m.versao>0,r:()=>telaVersoes()},
- {grp:"Fechar",nome:"Relatório",feito:()=>false,r:()=>head("Relatório","Relatório do mapeamento","O resumo da versão de trabalho, com o logo do TI na Prática e o histórico de versões. Imprima ou salve em PDF pela impressão do aparelho, compartilhe ou baixe o arquivo.")+
+ {grp:"Fechar",nome:"Relatório",sigla:"R",feito:()=>false,r:()=>head("Relatório","Relatório do mapeamento","O resumo da versão de trabalho, com o logo do TI na Prática e o histórico de versões. Imprima ou salve em PDF pela impressão do aparelho, compartilhe ou baixe o arquivo.")+
    `<div class="acts" style="margin-bottom:14px"><button class="btn pri" type="button" data-act="imprimir">Imprimir ou salvar em PDF</button><button class="btn" type="button" data-act="compartilhar">Compartilhar</button><button class="btn" type="button" data-act="baixar-html">Baixar (.html)</button><button class="btn" type="button" data-act="baixar-md">Baixar (.md)</button><button class="btn" type="button" data-act="copiar">Copiar texto</button></div>
    <div class="rel">${relHtml(S, VERS)}</div>`}
 ];
@@ -451,10 +452,15 @@ function aplicarExtras(){
   mudou(); toast("Melhorias, indicadores e hipóteses levados para o mapa. Revise as notas GUT.");
 }
 async function telaConfig(){
-  pararMic(); S = null; await topo("config");
+  pararMic(); S = null; await topo("config", "Ajustes");
   const c = await cfgIA();
   const custom = !MODELOS_IA.some(m=>m[0] === c.modelo);
-  $("#app").innerHTML = `<div class="page"><div class="home-h"><div><h2>Configurar a IA</h2><p>A análise usa a OpenRouter com a sua chave. A chave fica guardada só neste aparelho e vai direto do aparelho para a OpenRouter. O custo de cada análise sai da sua conta da OpenRouter e aparece depois de cada análise.</p></div></div>
+  $("#app").innerHTML = `<div class="page"><div class="home-h"><div><h2>Logo do sistema</h2><p>O logo aparece no topo do app, no relatório, na impressão e no arquivo baixado. Fica guardado neste aparelho e vai junto no backup.</p></div></div>
+    <div class="card"><div class="logo-previa faixa-${MARCA.fundo === "claro" ? "clara" : "escura"}"><img src="${esc(logoAtual())}" alt="Logo atual"></div>
+      <div class="acts"><button class="btn pri" type="button" data-act="logo-trocar">Trocar o logo</button>${MARCA.logo ? `<button class="btn" type="button" data-act="logo-padrao">Voltar ao logo do TI na Prática</button>` : ""}</div>
+      <div class="fld"><label class="lab" for="logoFundo">Cor da faixa atrás do logo</label><div class="ctl"><select id="logoFundo"><option value="escuro"${MARCA.fundo !== "claro" ? " selected" : ""}>Escura (para logo claro)</option><option value="claro"${MARCA.fundo === "claro" ? " selected" : ""}>Clara (para logo escuro)</option></select></div></div>
+      <p class="hint">Use PNG, JPG, SVG ou WebP, de preferência com fundo transparente. Imagens grandes são reduzidas para 600 pixels de largura. O ícone do app instalado continua o do TI na Prática.</p></div>
+    <div class="home-h" style="margin-top:24px"><div><h2>Configurar a IA</h2><p>A análise usa a OpenRouter com a sua chave. A chave fica guardada só neste aparelho e vai direto do aparelho para a OpenRouter. O custo de cada análise sai da sua conta da OpenRouter e aparece depois de cada análise.</p></div></div>
     <div class="card"><div class="fld"><label class="lab" for="iaChave">Chave da OpenRouter<small>Crie em openrouter.ai, em Keys. Dá para pôr um limite de crédito na própria chave.</small></label><div class="ctl"><input id="iaChave" type="password" autocomplete="off" value="${esc(c.chave)}" placeholder="sk-or-…"></div></div>
       <div class="fld"><label class="lab" for="iaModelo">Modelo</label><div class="ctl"><select id="iaModelo">${MODELOS_IA.map(([v,l])=>`<option value="${esc(v)}"${v===c.modelo?" selected":""}>${esc(l)}</option>`).join("")}<option value="outro"${custom?" selected":""}>Outro (escrever o nome)</option></select></div></div>
       <div class="fld" id="iaOutroBox"${custom?"":" hidden"}><label class="lab" for="iaOutro">Nome do modelo na OpenRouter<small>Precisa aceitar resposta em formato estruturado.</small></label><div class="ctl"><input id="iaOutro" type="text" value="${esc(custom?c.modelo:"")}" placeholder="fornecedor/modelo"></div></div>
@@ -475,6 +481,201 @@ async function testarChave(){
     if(!r.ok) throw new Error(j.error && j.error.message || r.status);
     const d = j.data || {}; out.textContent = `Chave aceita.${d.limit != null ? ` Limite: US$ ${d.limit}.` : ""}${d.usage != null ? ` Usado: US$ ${Number(d.usage).toFixed(2)}.` : ""}`;
   }catch(e){ out.textContent = "A chave não foi aceita: " + (e && e.message || "erro"); }
+}
+/* ---------- Fluxograma BPMN com raias (bpmn-js, bpmn.io) ---------- */
+const BPMN_DIR = "vendor/bpmn-js-18.33.0/";
+let bpmnPronto = null, modeler = null, MAPAS_EMP = new Map(), fluxoModo = "setor", fluxoVinculos = true, fluxoGerando = false;
+function carregarBpmn(){
+  if(bpmnPronto) return bpmnPronto;
+  bpmnPronto = new Promise((res, rej)=>{
+    for(const css of ["assets/diagram-js.css","assets/bpmn-js.css","assets/bpmn-font/css/bpmn.css"]){
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = BPMN_DIR + css; document.head.appendChild(l);
+    }
+    const s = document.createElement("script"); s.src = BPMN_DIR + "bpmn-modeler.production.min.js";
+    s.onload = () => res(window.BpmnJS); s.onerror = () => { bpmnPronto = null; rej(new Error("não foi possível carregar o desenhista de fluxogramas")); };
+    document.head.appendChild(s);
+  });
+  return bpmnPronto;
+}
+async function carregarMapasEmpresa(){
+  MAPAS_EMP = new Map();
+  for(const m of await Store.todos("mapeamentos")) if(m.empresa_id && m.empresa_id === S.empresa_id) MAPAS_EMP.set(m.id, normalizar(m));
+  MAPAS_EMP.set(S.id, S);
+}
+const nomeSetor = id => setorDe(id)?.nome || "Sem setor";
+function laneDe(m, e){
+  const setor = nomeSetor(e.setor_exec || m.setor_id);
+  return fluxoModo === "responsavel" ? `${setor} · ${e.quem || "Sem responsável"}` : setor;
+}
+/* Monta o grafo do processo e dos processos vinculados de outros setores. */
+function montarGrafo(){
+  const nos = [], fluxos = []; let n = 0;
+  const novoNo = (tipo, nome, lane, extra = {}) => { const o = Object.assign({id:`${tipo}_${++n}`, tipo, nome, lane}, extra); nos.push(o); return o; };
+  const liga = (de, para, nome = "", volta = false) => fluxos.push({id:`F_${++n}`, de:de.id, para:para.id, nome, volta});
+  const visitados = new Set();
+  function processo(m, raiz){
+    visitados.add(m.id);
+    const c = calc(m), et = m.etapas.map((e,i)=>({e,i})).filter(x=>x.e.nome.trim());
+    if(!et.length) return null;
+    const laneIni = laneDe(m, et[0].e);
+    const ini = raiz ? novoNo("Inicio", "Início", laneIni) : null;
+    const tarefas = et.map(({e,i})=>novoNo("Tarefa", e.nome, laneDe(m,e), {gargalo: i === c.g && c.max > 0, espera: minutos(e.espera), etapa:e, mapa:m}));
+    const saidas = tarefas.map(t=>t);                       /* nó de onde sai o fluxo para a etapa seguinte */
+    tarefas.forEach((t, k)=>{                              /* retrabalho: "volta" que cita uma etapa anterior vira decisão */
+      const txt = normNome(t.etapa.volta); if(!txt) return;
+      const alvo = tarefas.slice(0, k).reverse().find(o=>txt.includes(normNome(o.nome)));
+      if(!alvo) return;
+      const g = novoNo("Decisao", "Está completo?", t.lane); liga(t, g); liga(g, alvo, "não, volta", true); saidas[k] = g;
+    });
+    if(ini) liga(ini, tarefas[0]);
+    let ultimo = null;
+    tarefas.forEach((t, k)=>{
+      const prox = tarefas[k+1], sai = saidas[k], esp = t.espera ? "espera " + fmt(t.espera) : "";
+      const rotulo = sai.tipo === "Decisao" ? ("sim" + (esp ? " · " + esp : "")) : esp;
+      const lig = t.etapa.passa_para && fluxoVinculos ? MAPAS_EMP.get(t.etapa.passa_para) : null;
+      if(lig && !visitados.has(lig.id)){
+        const sub = processo(lig, false);
+        if(sub){
+          liga(sai, sub.primeiro, "passa para " + nomeSetor(lig.setor_id) + (esp ? " · " + esp : ""));
+          if(t.etapa.volta_depois !== false && prox){ liga(sub.ultimo, prox, "volta"); return; }
+          const fimSub = novoNo("Fim", "Fim", sub.ultimo.lane); liga(sub.ultimo, fimSub);
+        }
+      }
+      if(prox) liga(sai, prox, rotulo); else ultimo = sai;
+    });
+    if(raiz){ const fim = novoNo("Fim", "Fim", ultimo.lane); liga(ultimo, fim); }
+    return {primeiro:tarefas[0], ultimo:saidas[saidas.length-1]};
+  }
+  processo(S, true);
+  return {nos, fluxos};
+}
+/* Coloca cada nó numa coluna (caminho mais longo, sem contar as voltas) e numa raia. */
+function diagramar(g){
+  const col = new Map(g.nos.map(o=>[o.id, 0])), avanco = g.fluxos.filter(f=>!f.volta);
+  for(let r = 0; r < g.nos.length + 2; r++){
+    let mudou = false;
+    for(const f of avanco){ const c = col.get(f.de) + 1; if(c > col.get(f.para)){ col.set(f.para, c); mudou = true; } }
+    const ocup = new Map();
+    for(const o of g.nos){ const k = o.lane + "|" + col.get(o.id); if(ocup.has(k)){ col.set(o.id, col.get(o.id)+1); mudou = true; } else ocup.set(k, 1); }
+    if(!mudou) break;
+  }
+  const lanes = [...new Set(g.nos.map(o=>o.lane))];
+  const L = {px:40, py:40, rotulo:30, colW:180, laneH:150, w:110, h:80};
+  const tam = o => o.tipo === "Tarefa" ? [L.w, L.h] : o.tipo === "Decisao" ? [50, 50] : [36, 36];
+  const maxCol = Math.max(...col.values());
+  const largura = L.rotulo*2 + (maxCol+1)*L.colW + 40;
+  for(const o of g.nos){
+    const [w,h] = tam(o), li = lanes.indexOf(o.lane), cx = L.px + L.rotulo*2 + 30 + col.get(o.id)*L.colW + L.w/2, cy = L.py + li*L.laneH + L.laneH/2;
+    Object.assign(o, {x:Math.round(cx - w/2), y:Math.round(cy - h/2), w, h, cx, cy});
+  }
+  return {lanes, L, largura, altura: lanes.length*L.laneH};
+}
+function waypoints(a, b, volta){
+  if(volta){ const yb = Math.max(a.y + a.h, b.y + b.h) + 22; return [[a.cx, a.y + a.h], [a.cx, yb], [b.cx, yb], [b.cx, b.y + b.h]]; }
+  const sx = a.x + a.w, tx = b.x;
+  if(Math.abs(a.cy - b.cy) < 1) return [[sx, a.cy], [tx, b.cy]];
+  const mx = Math.round((sx + tx) / 2); return [[sx, a.cy], [mx, a.cy], [mx, b.cy], [tx, b.cy]];
+}
+function gerarBpmnXml(){
+  const g = montarGrafo(); if(!g.nos.length) return null;
+  const d = diagramar(g), {L} = d, id = o => o.id, x = s => esc(s);
+  const titulo = S.escopo.processo || "Processo";
+  const tag = {Inicio:"startEvent", Fim:"endEvent", Tarefa:"task", Decisao:"exclusiveGateway"};
+  const entra = new Map(), sai = new Map();
+  g.fluxos.forEach(f=>{ (sai.get(f.de) || sai.set(f.de, []).get(f.de)).push(f.id); (entra.get(f.para) || entra.set(f.para, []).get(f.para)).push(f.id); });
+  const nosXml = g.nos.map(o=>`<bpmn:${tag[o.tipo]} id="${id(o)}" name="${x(o.tipo === "Tarefa" && o.etapa.quem && fluxoModo === "setor" ? `${o.nome} (${o.etapa.quem})` : o.nome)}">${(entra.get(o.id)||[]).map(f=>`<bpmn:incoming>${f}</bpmn:incoming>`).join("")}${(sai.get(o.id)||[]).map(f=>`<bpmn:outgoing>${f}</bpmn:outgoing>`).join("")}</bpmn:${tag[o.tipo]}>`).join("");
+  const flXml = g.fluxos.map(f=>`<bpmn:sequenceFlow id="${f.id}" sourceRef="${f.de}" targetRef="${f.para}"${f.nome ? ` name="${x(f.nome)}"` : ""}/>`).join("");
+  const lanesXml = d.lanes.map((l,i)=>`<bpmn:lane id="Lane_${i+1}" name="${x(l)}">${g.nos.filter(o=>o.lane === l).map(o=>`<bpmn:flowNodeRef>${id(o)}</bpmn:flowNodeRef>`).join("")}</bpmn:lane>`).join("");
+  const poolX = L.px, poolY = L.py;
+  const di = [`<bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true"><dc:Bounds x="${poolX}" y="${poolY}" width="${d.largura}" height="${d.altura}"/></bpmndi:BPMNShape>`]
+    .concat(d.lanes.map((l,i)=>`<bpmndi:BPMNShape id="Lane_${i+1}_di" bpmnElement="Lane_${i+1}" isHorizontal="true"><dc:Bounds x="${poolX + L.rotulo}" y="${poolY + i*L.laneH}" width="${d.largura - L.rotulo}" height="${L.laneH}"/></bpmndi:BPMNShape>`))
+    .concat(g.nos.map(o=>`<bpmndi:BPMNShape id="${id(o)}_di" bpmnElement="${id(o)}"${o.gargalo ? ` color:background-color="#ffe100" color:border-color="#a85600"` : ""}><dc:Bounds x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}"/></bpmndi:BPMNShape>`))
+    .concat(g.fluxos.map(f=>{ const a = g.nos.find(o=>o.id === f.de), b = g.nos.find(o=>o.id === f.para);
+      return `<bpmndi:BPMNEdge id="${f.id}_di" bpmnElement="${f.id}"${f.volta ? ` color:border-color="#b3261e"` : ""}>${waypoints(a, b, f.volta).map(([px,py])=>`<di:waypoint x="${px}" y="${py}"/>`).join("")}</bpmndi:BPMNEdge>`; }));
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" id="Definicoes" targetNamespace="https://viniciusandradde.github.io/ti-na-pratica-ferramentas/" exporter="Mapa de Processo TI na Pratica" exporterVersion="${VERSAO_APP}">
+<bpmn:collaboration id="Colaboracao"><bpmn:participant id="Pool" name="${x(titulo)}${S.escopo.empresa ? " · " + x(S.escopo.empresa) : ""}" processRef="Processo"/></bpmn:collaboration>
+<bpmn:process id="Processo" isExecutable="false"><bpmn:laneSet id="Raias">${lanesXml}</bpmn:laneSet>${nosXml}${flXml}</bpmn:process>
+<bpmndi:BPMNDiagram id="Diagrama"><bpmndi:BPMNPlane id="Plano" bpmnElement="Colaboracao">${di.join("")}</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+}
+function vinculosAtuais(){
+  return S.etapas.map((e,i)=>({e,i})).filter(x=>x.e.passa_para).map(({e,i})=>({i, etapa:e.nome || "etapa "+(i+1), mapa:MAPAS_EMP.get(e.passa_para), volta:e.volta_depois !== false}));
+}
+function telaFluxo(){
+  const ss = SETORES.filter(s=>s.empresa_id === S.empresa_id && s.id !== S.setor_id);
+  const vincs = vinculosAtuais();
+  return head("Fluxograma","Fluxograma com raias","Gerado a partir do mapa, no padrão BPMN. Cada raia é um setor ou um responsável. A etapa de maior espera sai em amarelo e o retrabalho aparece como decisão com a seta de volta. Vincule os processos de outros setores para ver o fluxo de ponta a ponta.")+
+  (S.empresa_id ? `<div class="card"><h3 style="font-size:16px">Vincular outro setor</h3>
+    ${ss.length ? `<div class="grid2"><div class="fld"><label class="lab" for="vSetor">Setor</label><div class="ctl"><select id="vSetor" data-vinc="setor"><option value="">Escolha…</option>${ss.map(s=>`<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join("")}</select></div></div>
+      <div class="fld"><label class="lab" for="vMapa">Processo desse setor</label><div class="ctl"><select id="vMapa"><option value="">Escolha o setor primeiro</option></select></div></div></div>
+      <div class="grid2"><div class="fld"><label class="lab" for="vEtapa">Entra depois da etapa</label><div class="ctl"><select id="vEtapa">${S.etapas.map((e,i)=>e.nome.trim()?`<option value="${i}">${esc(e.nome)}</option>`:"").join("")}</select></div></div>
+      <div class="checks" style="align-self:end"><label><input type="checkbox" id="vVolta" checked>Depois volta para a etapa seguinte daqui</label></div></div>
+      <div class="acts"><button class="btn pri" type="button" data-act="vincular">Vincular</button></div>`
+      : `<p class="vazio">Não há outros setores nesta empresa. Crie o setor na tela da empresa para vincular.</p>`}
+    ${vincs.length ? `<ul>${vincs.map(v=>`<li>Depois de <b>${esc(v.etapa)}</b> → ${esc(v.mapa ? nomeSetor(v.mapa.setor_id) + ": " + (v.mapa.escopo.processo || "sem nome") : "processo que não existe mais")}${v.volta ? ", e volta" : ""} <button class="btn sm ghost" type="button" data-desvincular="${v.i}">Desfazer</button></li>`).join("")}</ul>` : ""}</div>`
+  : `<p class="nota">Guarde o mapeamento numa empresa e num setor (etapa 1) para vincular outros setores.</p>`)+
+  `<div class="card" style="margin-top:14px">
+    <div class="filtros"><button type="button" class="chip" data-modo="setor" aria-pressed="${fluxoModo==="setor"}">Raias por setor</button><button type="button" class="chip" data-modo="responsavel" aria-pressed="${fluxoModo==="responsavel"}">Raias por responsável</button>
+      <label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fVinc"${fluxoVinculos?" checked":""}>Incluir setores vinculados</label></div>
+    ${S.fluxo_editado ? `<p class="nota">O fluxograma foi ajustado à mão. "Gerar de novo" troca o desenho pelo que está no mapa e perde os ajustes.</p>` : ""}
+    <div class="acts"><button class="btn pri" type="button" data-act="fluxo-gerar">${S.fluxo_xml ? "Gerar de novo a partir do mapa" : "Gerar fluxograma"}</button><button class="btn" type="button" data-act="fluxo-ajustar">Ajustar à tela</button></div>
+    <div id="bpmnCanvas" class="bpmn-canvas" role="img" aria-label="Fluxograma do processo"><p class="vazio" style="padding:16px">${S.fluxo_xml ? "Carregando o fluxograma…" : "Toque em Gerar fluxograma."}</p></div>
+    <p class="hint">Dá para ajustar o desenho: arraste caixas, clique numa caixa para mudar o texto ou ligar a outra. Os ajustes ficam salvos neste mapeamento.</p>
+    <div class="acts"><button class="btn" type="button" data-act="fluxo-bpmn">Baixar .bpmn (Bizagi, Camunda)</button><button class="btn" type="button" data-act="fluxo-svg">Baixar .svg</button><button class="btn" type="button" data-act="fluxo-png">Baixar .png</button></div></div>`;
+}
+async function mostrarFluxo(gerar){
+  const box = $("#bpmnCanvas"); if(!box) return;
+  if(!S.fluxo_xml && !gerar) return;
+  if(fluxoGerando) return; fluxoGerando = true;
+  try{
+    const BpmnJS = await carregarBpmn();
+    await carregarMapasEmpresa();
+    if(gerar){ const xml = gerarBpmnXml(); if(!xml){ box.innerHTML = `<p class="vazio" style="padding:16px">Preencha as etapas do mapa primeiro.</p>`; return; } S.fluxo_xml = xml; S.fluxo_editado = false; }
+    if(modeler){ try{ modeler.destroy(); }catch(e){} }
+    box.innerHTML = "";
+    modeler = new BpmnJS({container: box});
+    await modeler.importXML(S.fluxo_xml);
+    enquadrar();
+    await guardarSvg();
+    modeler.on("commandStack.changed", async ()=>{ try{ const {xml} = await modeler.saveXML({format:true}); S.fluxo_xml = xml; S.fluxo_editado = true; await guardarSvg(); mudou(); }catch(e){} });
+    if(gerar){ mudou(); toast("Fluxograma gerado."); }
+  }catch(e){ box.innerHTML = `<p class="vazio" style="padding:16px">${esc("Não foi possível desenhar: " + (e && e.message || "erro"))}</p>`; }
+  finally{ fluxoGerando = false; }
+}
+/* Mostra o fluxo inteiro; se ficar pequeno demais para ler, fixa um zoom mínimo e começa pelo início do fluxo. */
+function enquadrar(){
+  if(!modeler) return;
+  const canvas = modeler.get("canvas"); canvas.resized(); canvas.zoom("fit-viewport", "auto");
+  const vb = canvas.viewbox(), min = 0.75;
+  if(vb.scale < min) canvas.viewbox({x: vb.inner.x - 150, y: vb.inner.y - 20, width: vb.outer.width / min, height: vb.outer.height / min});
+}
+async function guardarSvg(){ if(!modeler) return; try{ const {svg} = await modeler.saveSVG(); S.fluxo_svg = svg; }catch(e){} }
+async function baixarPng(){
+  if(!S.fluxo_svg){ toast("Gere o fluxograma primeiro."); return; }
+  const img = new Image(), url = URL.createObjectURL(new Blob([S.fluxo_svg], {type:"image/svg+xml"}));
+  img.onload = () => { const k = 2, c = document.createElement("canvas"); c.width = img.width*k; c.height = img.height*k; const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0,0,c.width,c.height); ctx.scale(k,k); ctx.drawImage(img,0,0);
+    URL.revokeObjectURL(url); c.toBlob(b=>{ const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = `fluxograma-${slug(S.escopo.processo)}.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 4000); toast("Imagem salva em Downloads."); }, "image/png"); };
+  img.onerror = () => toast("Não foi possível gerar a imagem.");
+  img.src = url;
+}
+async function vincular(){
+  const setor = $("#vSetor").value, mapa = $("#vMapa").value, i = +$("#vEtapa").value, volta = $("#vVolta").checked;
+  if(!setor){ toast("Escolha o setor."); return; }
+  let destino = mapa;
+  if(mapa === "novo"){
+    const n = novo(), s = setorDe(setor); Object.assign(n, {empresa_id:S.empresa_id, setor_id:setor}); n.escopo.empresa = S.escopo.empresa; n.escopo.area = s.nome;
+    n.escopo.processo = `${S.escopo.processo || "Processo"} — parte de ${s.nome}`; n.etapas[0].passa_para = "";
+    await Store.salvar("mapeamentos", n); destino = n.id; toast(`Criado o mapeamento "${n.escopo.processo}" em ${s.nome}. Preencha as etapas dele.`);
+  }
+  if(!destino){ toast("Escolha o processo do setor."); return; }
+  if(isNaN(i) || !S.etapas[i]){ toast("Escolha a etapa."); return; }
+  S.etapas[i].passa_para = destino; S.etapas[i].volta_depois = volta;
+  await carregarMapasEmpresa(); S.fluxo_xml = gerarBpmnXml(); S.fluxo_editado = false; mudou(); toast("Setor vinculado. O fluxograma foi gerado de novo."); telaEditor();
+}
+function regerarFluxo(botao){
+  const faz = async()=>{ await carregarMapasEmpresa(); S.fluxo_xml = gerarBpmnXml(); S.fluxo_editado = false; mudou(); telaEditor(); };
+  if(S.fluxo_editado) confirmarInline(botao, "Mudar as raias gera o desenho de novo e perde os ajustes feitos à mão. Continuar?", faz); else faz();
 }
 /* ---------- Versões e antes × depois ---------- */
 function resumoVersao(m){ const c = calc(m); return {etapas:c.et.filter(x=>m.etapas[x.i].nome.trim()).length, trab:c.trab, esp:c.esp, total:c.total, pctEsp:c.pctEsp, gargalo:c.g>=0 ? (m.etapas[c.g].nome || "etapa "+(c.g+1)) : ""}; }
@@ -533,6 +734,7 @@ function relData(m, vers = [], comVersao = null){
   const etOk = c.et.filter(x=>m.etapas[x.i].nome.trim());
   B.push({h:"3. Mapa de ponta a ponta",fluxo:etOk.map(x=>({nome:x.nome,esp:x.esp,g:x.i===c.g})),p:[`Tempo de trabalho: ${fmt(c.trab)}. Espera: ${fmt(c.esp)}. Tempo total: ${fmt(c.total)}. ${c.pctEsp}% do tempo total é espera.`],
     tab:["#","Etapa","Quem faz","Ferramenta","Trabalho","Espera depois","Volta"],rows:etOk.map(x=>[String(x.i+1),x.nome+(x.i===c.g?" (maior espera)":""),x.quem,m.etapas[x.i].ferramenta,fmt(x.trab),fmt(x.esp),x.volta])});
+  if(m.fluxo_svg) B.push({h:"Fluxograma", svg:m.fluxo_svg});
   if(!comVersao && FONTE && FONTE.analise && !FONTE.analise.erro && FONTE.mapa_id === m.id){ const a = FONTE.analise;
     B.push({h:"Dados do sistema",p:[`${a.casos} casos em ${FONTE.nome}. Tempo total: mediana ${fmt(a.lead_mediana)}; 9 em cada 10 casos até ${fmt(a.lead_p90)}. ${a.nVariantes} caminhos diferentes.`, a.soNoSistema.length ? `Só no sistema: ${a.soNoSistema.join(", ")}.` : "", a.soNoMapa.length ? `Só no mapa do setor: ${a.soNoMapa.join(", ")}.` : ""].filter(Boolean),
       tab:["Etapa no sistema","Vezes",a.comFim?"Trabalho (mediana)":"Até a próxima (mediana)",a.comFim?"Espera depois (mediana)":""].filter(Boolean),
@@ -555,6 +757,7 @@ function relData(m, vers = [], comVersao = null){
 }
 function blocoHtml(b, impresso){
   let h = `<section><h4>${esc(b.h)}</h4>`;
+  if(b.svg) h += `<div class="fluxo-svg">${b.svg.slice(Math.max(0, b.svg.indexOf("<svg")))}</div><p class="hint">Desenhado com bpmn-js (bpmn.io).</p>`;
   if(impresso && b.fluxo && b.fluxo.length) h += `<div class="p-flow">${b.fluxo.map((x,k)=>`<span class="b${x.g?" g":""}">${esc(x.nome)}</span>${k<b.fluxo.length-1?`<span class="e">→ ${esc(fmt(x.esp))} →</span>`:""}`).join("")}</div>`;
   (b.p||[]).forEach(p=> h += `<p>${esc(p)}</p>`);
   if(b.kv){ const kv = b.kv.filter(([,v])=>String(v||"").trim()); h += kv.length ? `<div class="tbl"><table>${kv.map(([k,v])=>`<tr><th scope="row" style="width:30%">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table></div>` : ""; }
@@ -566,13 +769,13 @@ function cabecalho(m){ return {titulo:m.escopo.processo||"Processo sem nome",sub
 const AVISO_EXEMPLO = "Exemplo fictício: a Distribuidora Porto Claro não existe e os números foram inventados para ensinar.";
 function relHtml(m, vers = [], comVersao = null){
   const c = cabecalho(m);
-  return `<div class="rel-band"><img src="assets/logo-ti-na-pratica.png" alt="TI na Prática"><div><small>Mapa de processo · Metodologia VSA${comVersao?` · v${comVersao.numero}`:""}</small><h3>${esc(c.titulo)}</h3>${c.sub?`<small>${esc(c.sub)}</small>`:""}</div></div>
+  return `<div class="rel-band"><img src="${esc(logoAtual())}" alt="Logo"><div><small>Mapa de processo · Metodologia VSA${comVersao?` · v${comVersao.numero}`:""}</small><h3>${esc(c.titulo)}</h3>${c.sub?`<small>${esc(c.sub)}</small>`:""}</div></div>
     <div class="rel-body">${m.exemplo?`<p class="nota">${AVISO_EXEMPLO}</p>`:""}${relData(m, vers, comVersao).map(b=>blocoHtml(b,false)).join("")}</div>`;
 }
 function rodape(){ return `TI na Prática · Metodologia VSA (Diagnosticar, Especificar, Desenhar). Competência avaliada: Diagnosticar. Gerado em ${new Date().toLocaleString("pt-BR")}.`; }
 function relImpresso(logoSrc){
   const c = cabecalho(S);
-  return `<div class="p-band"><img src="${logoSrc}" alt="TI na Prática"><div><small>Mapa de processo · Metodologia VSA</small><h1>${esc(c.titulo)}</h1>${c.sub?`<small>${esc(c.sub)}</small>`:""}</div></div>
+  return `<div class="p-band"><img src="${esc(logoSrc)}" alt="Logo"><div><small>Mapa de processo · Metodologia VSA</small><h1>${esc(c.titulo)}</h1>${c.sub?`<small>${esc(c.sub)}</small>`:""}</div></div>
     ${S.exemplo?`<p class="nota">${AVISO_EXEMPLO}</p>`:""}${relData(S, VERS).map(b=>blocoHtml(b,true)).join("")}<div class="p-foot">${esc(rodape())}</div>`;
 }
 function relMd(){
@@ -581,6 +784,7 @@ function relMd(){
   if(S.exemplo) md += `> ${AVISO_EXEMPLO}\n\n`;
   relData(S, VERS).forEach(b=>{
     md += `## ${b.h}\n\n`;
+    if(b.svg) md += "Fluxograma em BPMN: baixe o arquivo .bpmn ou .svg no app.\n\n";
     if(b.fluxo && b.fluxo.length) md += b.fluxo.map(x=>x.g?`**${x.nome}**`:x.nome).join(" → ") + "\n\n";
     (b.p||[]).forEach(p=> md += p + "\n\n");
     if(b.kv){ b.kv.filter(([,v])=>String(v||"").trim()).forEach(([k,v])=> md += `- **${k}:** ${cel(v)}\n`); md += "\n"; }
@@ -591,6 +795,7 @@ function relMd(){
 }
 let logoDataUri = null;
 async function logoEmbutido(){
+  if(MARCA.logo) return MARCA.logo;
   if(logoDataUri) return logoDataUri;
   try{ const b = await (await fetch("assets/logo-ti-na-pratica.png")).blob(); logoDataUri = await new Promise(r=>{ const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); }
   catch(e){ logoDataUri = "assets/logo-ti-na-pratica.png"; }
@@ -604,13 +809,33 @@ async function relDocumento(){
   <body><div id="printArea">${relImpresso(await logoEmbutido())}</div></body></html>`;
 }
 
+/* ---------- Logo do sistema ---------- */
+const LOGO_PADRAO = "assets/logo-ti-na-pratica.png";
+let MARCA = {logo:null, fundo:"escuro"};
+const logoAtual = () => MARCA.logo || LOGO_PADRAO;
+function aplicarMarca(){
+  const img = document.querySelector(".top .marca"); if(img){ img.src = logoAtual(); img.alt = MARCA.logo ? "Logo" : "TI na Prática"; }
+  document.body.classList.toggle("faixa-clara", MARCA.fundo === "claro");
+}
+async function salvarMarca(m){ MARCA = {logo: m.logo || null, fundo: m.fundo === "claro" ? "claro" : "escuro"}; await Store.meta("marca", MARCA); logoDataUri = null; aplicarMarca(); }
+async function prepararLogo(arq){
+  if(!/^image\/(png|jpeg|svg\+xml|webp)$/.test(arq.type)) throw new Error("use PNG, JPG, SVG ou WebP");
+  if(arq.size > 5 * 1024 * 1024) throw new Error("a imagem passa de 5 MB");
+  const dataUrl = await new Promise((res, rej)=>{ const f = new FileReader(); f.onload = () => res(f.result); f.onerror = () => rej(new Error("leitura falhou")); f.readAsDataURL(arq); });
+  if(arq.type === "image/svg+xml") return dataUrl;           /* SVG em <img> não roda script */
+  const img = await new Promise((res, rej)=>{ const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("imagem inválida")); i.src = dataUrl; });
+  const k = Math.min(1, 600 / img.width), c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL(arq.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.9);
+}
 /* ---------- Telas: empresas, setores, mapeamentos ---------- */
 async function topo(modo, titulo, sub){
   $("#bVoltar").hidden = modo === "raiz";
   $("#status").hidden = modo !== "editor";
   $("#hSub").textContent = sub || "TI na Prática · Metodologia VSA";
   $("#hTitulo").textContent = titulo || "Mapas de processo";
-  $("#topActs").innerHTML = modo === "raiz" ? `${instalar?`<button class="btn" type="button" data-act="instalar">Instalar app</button>`:""}<button class="btn" type="button" data-act="ia-config">IA</button>` : "";
+  $("#topActs").innerHTML = modo === "raiz" ? `${instalar?`<button class="btn" type="button" data-act="instalar">Instalar app</button>`:""}<button class="btn" type="button" data-act="ia-config">Ajustes</button>` : "";
 }
 let voltarPara = "";
 function cardMapa(m){
@@ -698,6 +923,7 @@ async function telaEditor(){
   const s = SECS[cur];
   $("#app").innerHTML = `<div class="wrap"><nav class="trilha" id="trilha" aria-label="Etapas do mapeamento"></nav><main>${s.r()}<div class="pager">${cur>0?`<button class="btn" type="button" data-go="${cur-1}">← ${esc(SECS[cur-1].nome)}</button>`:"<span></span>"}${cur<SECS.length-1?`<button class="btn pri" type="button" data-go="${cur+1}">${esc(SECS[cur+1].nome)} →</button>`:""}</div></main></div>`;
   renderNav(); atualizar(); marcarMic();
+  if(s.sigla === "F") mostrarFluxo(false);
   estado(S.versao ? `v${S.versao}${S.alterado?" · alterado":""} · salvo no aparelho` : "Salvo no aparelho", "ok");
 }
 function atualizar(){
@@ -825,6 +1051,9 @@ app.addEventListener("change", async ev=>{
     S.escopo.empresa = empresaDe(S.empresa_id)?.nome || ""; S.escopo.area = setorDe(S.setor_id)?.nome || "";
     mudou(); telaEditor(); return;
   }
+  if(S && el.dataset.vinc === "setor"){ await carregarMapasEmpresa(); const ms = [...MAPAS_EMP.values()].filter(m=>m.setor_id === el.value && m.id !== S.id);
+    $("#vMapa").innerHTML = ms.map(m=>`<option value="${esc(m.id)}">${esc(m.escopo.processo || "Sem nome")}</option>`).join("") + `<option value="novo">Criar um mapeamento novo nesse setor</option>`; return; }
+  if(S && el.id === "fVinc"){ fluxoVinculos = el.checked; regerarFluxo(el); return; }
   if(S && el.dataset.col && FONTE){ FONTE.mapa = Object.assign({}, FONTE.mapa, {[el.dataset.col]: el.value}); FONTE.analise = null; mudou(); return; }
   if(S && el.dataset.cmp){ verVersao = Object.assign({}, verVersao || {}, {[el.dataset.cmp]: el.value}); telaEditor(); return; }
   if(S && el.matches("select,input[type=checkbox]")){ const p = el.dataset.path; if(p){ set(p, el.type==="checkbox"?el.checked:el.value); mudou(); atualizar(); } renderNav(); }
@@ -843,6 +1072,8 @@ document.addEventListener("click", async ev=>{
     for(const v of (await Store.todos("versoes")).filter(v=>v.mapa_id === id)) await Store.apagar("versoes", v.id);
     if(m && m.fonte_id) await Store.apagar("fontes", m.fonte_id);
     await Store.apagar("mapeamentos", id); toast("Mapeamento apagado."); rota(); }); return; }
+  if(b.dataset.modo){ fluxoModo = b.dataset.modo; regerarFluxo(b); return; }
+  if(b.dataset.desvincular !== undefined){ const e = S.etapas[+b.dataset.desvincular]; if(e){ e.passa_para = ""; } await carregarMapasEmpresa(); S.fluxo_xml = gerarBpmnXml(); S.fluxo_editado = false; mudou(); telaEditor(); return; }
   if(b.dataset.ver){ verVersao = Object.assign({}, verVersao || {}, {rel: verVersao && verVersao.rel === b.dataset.ver ? null : b.dataset.ver}); telaEditor(); return; }
   if(b.dataset.restaurar){ confirmarInline(b, "Restaurar esta versão? A versão de trabalho atual é guardada antes, se tiver alterações.", async()=>{
     const v = VERS.find(x=>x.id === b.dataset.restaurar); if(!v) return;
@@ -863,6 +1094,8 @@ document.addEventListener("click", async ev=>{
   else if(a === "novo-no-setor") location.hash = "novo/" + b.dataset.id;
   else if(a === "instalar" && instalar){ instalar.prompt(); const r = await instalar.userChoice; instalar = null; if(r.outcome === "accepted") toast("App instalado. Ele aparece na tela inicial."); topo("raiz", "Mapas de processo"); }
   else if(a === "ia-config") location.hash = "config";
+  else if(a === "logo-trocar") $("#arqLogo").click();
+  else if(a === "logo-padrao"){ await salvarMarca({logo:null, fundo:"escuro"}); toast("Logo do TI na Prática de volta."); telaConfig(); }
   else if(a === "ia-salvar") salvarConfig();
   else if(a === "ia-testar") testarChave();
   else if(a === "ia-apagar"){ await Store.meta("ia", Object.assign(await cfgIA(), {chave:""})); toast("Chave apagada deste aparelho."); telaConfig(); }
@@ -877,6 +1110,12 @@ document.addEventListener("click", async ev=>{
     if(S.alterado || !S.versao) await salvarVersao(S.versao ? "Revisão" : "Como é hoje (AS-IS)", "Guardada antes de montar o mapa com os dados do sistema");
     S.etapas = an.etapas.map(e=>Object.assign(ROW.etapas(), {nome:e.etapa, quem:e.quem.join(", "), ferramenta:"Sistema", trab:{v:String(an.comFim?e.trabalho_mediana:0),u:"min"}, espera:{v:String(an.comFim?e.espera_mediana:e.duracao_mediana),u:"min"}, obs:`Do sistema: ${e.n} registros (mediana)`}));
     mudou(); toast("Mapa montado com as etapas do sistema. Compare com a versão anterior em Versões."); irPara(2); });
+  else if(a === "vincular") vincular();
+  else if(a === "fluxo-gerar"){ if(S.fluxo_editado) confirmarInline(b, "Gerar de novo e perder os ajustes feitos à mão?", ()=>mostrarFluxo(true)); else mostrarFluxo(true); }
+  else if(a === "fluxo-ajustar") enquadrar();
+  else if(a === "fluxo-bpmn"){ if(!S.fluxo_xml) return toast("Gere o fluxograma primeiro."); baixar(`fluxograma-${slug(S.escopo.processo)}.bpmn`, S.fluxo_xml, "application/xml"); }
+  else if(a === "fluxo-svg"){ if(!S.fluxo_svg) return toast("Gere o fluxograma primeiro."); baixar(`fluxograma-${slug(S.escopo.processo)}.svg`, S.fluxo_svg, "image/svg+xml"); }
+  else if(a === "fluxo-png") baixarPng();
   else if(a === "salvar-versao"){ const tipo = $("#vTipo").value, nota = S.nota_versao || ""; await salvarVersao(tipo, nota); S.nota_versao = ""; await gravar(); toast(`Versão v${S.versao} guardada.`); telaEditor(); }
   else if(a === "exportar") exportar();
   else if(a === "importar") $("#arqImport").click();
@@ -889,12 +1128,16 @@ document.addEventListener("click", async ev=>{
   else if(a === "baixar-md") baixar(`mapa-${slug(S.escopo.processo)}-${new Date().toISOString().slice(0,10)}.md`, relMd(), "text/markdown");
   else if(a === "copiar") navigator.clipboard.writeText(relMd()).then(()=>toast("Texto do relatório copiado."),()=>toast("Não deu para copiar. Use Baixar (.md)."));
 });
+$("#arqLogo").addEventListener("change", async ev=>{ const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if(!f) return;
+  try{ const logo = await prepararLogo(f); await salvarMarca(Object.assign({}, MARCA, {logo})); toast("Logo trocado."); telaConfig(); }
+  catch(e){ toast("Não foi possível usar a imagem: " + (e && e.message || "erro")); } });
+document.addEventListener("change", async ev=>{ if(ev.target.id === "logoFundo"){ await salvarMarca(Object.assign({}, MARCA, {fundo: ev.target.value})); telaConfig(); } });
 $("#arqCsv").addEventListener("change", async ev=>{ const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if(f && S) importarCSV(f).catch(e=>toast("Não foi possível ler o arquivo: " + (e && e.message || "erro"))); });
 
 /* ---------- Relatório: imprimir, compartilhar, baixar ---------- */
 function imprimir(){
   pararMic();
-  $("#printArea").innerHTML = relImpresso("assets/logo-ti-na-pratica.png");
+  $("#printArea").innerHTML = relImpresso(logoAtual());
   const img = $("#printArea img"), ir = () => setTimeout(()=>window.print(), 50);
   if(img && !img.complete){ img.onload = ir; img.onerror = ir; } else ir();
 }
@@ -918,6 +1161,7 @@ async function compartilhar(){
 async function exportar(){
   const pacote = {app:"mapa-de-processo", versao:VERSAO_APP, exportado_em:new Date().toISOString()};
   for(const s of ["empresas","setores","mapeamentos","versoes","fontes"]) pacote[s] = await Store.todos(s);
+  pacote.marca = MARCA;
   baixar(`backup-mapas-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(pacote), "application/json");
   await Store.meta("ultimoBackup", new Date().toISOString()); rota();
 }
@@ -928,6 +1172,7 @@ $("#arqImport").addEventListener("change", async ev=>{
     const pac = Array.isArray(d) ? {mapeamentos:d} : d;
     if(!pac || !Array.isArray(pac.mapeamentos)) throw new Error("O arquivo não é um backup do Mapa de Processo.");
     let novos = 0, atualizados = 0;
+    if(pac.marca && typeof pac.marca === "object" && !MARCA.logo && (await Store.meta("marca")) == null){ await salvarMarca({logo: typeof pac.marca.logo === "string" && pac.marca.logo.startsWith("data:image/") ? pac.marca.logo : null, fundo: pac.marca.fundo === "claro" ? "claro" : "escuro"}); }
     for(const s of ["empresas","setores","versoes","fontes"]) for(const r of (pac[s] || [])){ if(r && r.id && !(await Store.um(s, r.id))){ await Store.salvar(s, r); novos++; } }
     for(const r of pac.mapeamentos){
       if(!r || typeof r !== "object" || !r.escopo) continue;
@@ -993,6 +1238,7 @@ if("serviceWorker" in navigator){
 
 (async()=>{
   await Store.abrir();
+  MARCA = Object.assign({logo:null, fundo:"escuro"}, (await Store.meta("marca")) || {}); aplicarMarca();
   if(navigator.storage && navigator.storage.persist){ try{ await navigator.storage.persist(); }catch(e){} }
   if(Store.reserva) toast("Este navegador não tem o armazenamento completo. Os dados ficam no modo simples; faça backup.");
   rota();

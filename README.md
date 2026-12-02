@@ -31,6 +31,12 @@ Ferramentas para usar nas formações TI na Prática. Cada ferramenta é um app 
   - o que está só no sistema e o que está só no mapa do setor.
 
   Também monta o mapa com as etapas do sistema.
+- **Fluxograma com raias (BPMN 2.0).** Desenhado com o bpmn-js (bpmn.io, licença MIT com a marca d'água visível), guardado dentro do app e funcionando sem internet.
+  - Gerado a partir do mapa: tarefas, esperas nas setas, a maior espera em amarelo e o retrabalho como decisão com a seta de volta.
+  - Raias por setor ou por responsável.
+  - **Vincular outro setor:** você escolhe o setor, o processo dele, depois de qual etapa ele entra e se volta; o fluxo de ponta a ponta sai com cada setor na sua raia. Se o setor ainda não tem o processo, o app cria um mapeamento em branco lá.
+  - Dá para ajustar o desenho à mão. Exporta `.bpmn` (abre no Bizagi e no Camunda Modeler), `.svg` e `.png`, e entra no relatório.
+- **Logo do sistema.** Em Ajustes, troque o logo (PNG, JPG, SVG ou WebP) e escolha a faixa escura ou clara. O logo aparece no topo, no relatório, na impressão e no arquivo baixado, e vai no backup. O ícone do app instalado continua o do TI na Prática.
 - **Análise com IA (OpenRouter).** Compara o "como é hoje" do setor com o que o sistema registra, aponta divergências e gargalos e propõe o TO-BE, com melhorias (GUT), indicadores, hipóteses para confirmar e riscos de LGPD. É sempre uma proposta: o app guarda a versão atual antes de aplicar o TO-BE.
 - **Ditado por voz** em cada campo (Web Speech API, em pt-BR). Onde o navegador não oferece, o botão some e vale o microfone do teclado.
 - **Relatório com o logo do TI na Prática:**
